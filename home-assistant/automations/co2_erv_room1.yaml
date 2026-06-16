@@ -1,0 +1,79 @@
+- id: co2_erv_room1_control
+  alias: "Room 1 CO2 -> ERV Auto Control"
+  description: >
+    Control ERV U1/U2 based on Room 1 CO2 sensor
+    (sensor.am319_02_am319_02_co2) with heat mode and low/high fan.
+  mode: restart
+  trigger:
+    - platform: state
+      entity_id: sensor.am319_02_am319_02_co2
+    - platform: time_pattern
+      minutes: "/1"
+  variables:
+    co2: "{{ states('sensor.am319_02_am319_02_co2') | float(0) }}"
+  action:
+    - choose:
+        # CO2 > 1150: 2 ERV, High, Heat
+        - conditions:
+            - condition: template
+              value_template: "{{ co2 > 1150 }}"
+          sequence:
+            - service: switch.turn_on
+              target:
+                entity_id:
+                  - switch.erv_u1_power_2
+                  - switch.erv_u2_power_2
+            - service: script.erv_u1_mode_heat
+            - service: script.erv_u2_mode_heat
+            - service: script.erv_u1_air_high
+            - service: script.erv_u2_air_high
+
+        # CO2 > 950: 1 ERV, High, Heat (ERV 1)
+        - conditions:
+            - condition: template
+              value_template: "{{ co2 > 950 }}"
+          sequence:
+            - service: switch.turn_on
+              target:
+                entity_id: switch.erv_u1_power_2
+            - service: switch.turn_off
+              target:
+                entity_id: switch.erv_u2_power_2
+            - service: script.erv_u1_mode_heat
+            - service: script.erv_u1_air_high
+
+        # CO2 >= 800: 2 ERV, Low, Heat
+        - conditions:
+            - condition: template
+              value_template: "{{ co2 >= 800 }}"
+          sequence:
+            - service: switch.turn_on
+              target:
+                entity_id:
+                  - switch.erv_u1_power_2
+                  - switch.erv_u2_power_2
+            - service: script.erv_u1_mode_heat
+            - service: script.erv_u2_mode_heat
+            - service: script.erv_u1_air_low
+            - service: script.erv_u2_air_low
+
+        # CO2 >= 650: 1 ERV, Low, Heat (ERV 1)
+        - conditions:
+            - condition: template
+              value_template: "{{ co2 >= 650 }}"
+          sequence:
+            - service: switch.turn_on
+              target:
+                entity_id: switch.erv_u1_power_2
+            - service: switch.turn_off
+              target:
+                entity_id: switch.erv_u2_power_2
+            - service: script.erv_u1_mode_heat
+            - service: script.erv_u1_air_low
+      default:
+        # CO2 < 650: turn off both ERV
+        - service: switch.turn_off
+          target:
+            entity_id:
+              - switch.erv_u1_power_2
+              - switch.erv_u2_power_2
